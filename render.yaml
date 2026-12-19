@@ -1,0 +1,23 @@
+# Render Blueprint: New + > Blueprint, pick this repo. Render asks you for DATABASE_URL.
+services:
+  - type: web
+    name: adaptfit-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    # Migrations and seeding are idempotent, so running them on every start is safe.
+    startCommand: npm run setup && npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false          # paste your Neon connection string in the Render dashboard
+      - key: JWT_SECRET
+        generateValue: true  # Render creates a long random secret
+      - key: CORS_ORIGINS
+        value: "*"
