@@ -536,7 +536,13 @@ class _AppLogoState extends State<AppLogo> with SingleTickerProviderStateMixin {
         animation: _c,
         builder: (context, _) {
           final t = reduce ? 0.0 : Curves.easeInOut.transform(_c.value);
-          return Container(
+          // Align + factor 1 keeps the logo at its own size even when a parent (such as a ListView
+          // or a stretched Column) forces the full width, which would otherwise stretch the box.
+          return Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Container(
             height: widget.size,
             width: widget.size,
             decoration: BoxDecoration(
@@ -554,12 +560,60 @@ class _AppLogoState extends State<AppLogo> with SingleTickerProviderStateMixin {
                 ),
               ],
             ),
-            child: Icon(Icons.accessible_forward_rounded, color: Colors.white, size: widget.size * 0.56),
+            child: const CustomPaint(painter: _LogoMarkPainter()),
+            ),
           );
         },
       ),
     );
   }
+}
+
+/// The AdaptFit mark: an athlete pressing a barbell overhead, rising above three growing bars
+/// (progress that adapts to you). No seat, no wheel, no circle. Drawn on a 100 x 100 grid.
+class _LogoMarkPainter extends CustomPainter {
+  const _LogoMarkPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = math.min(size.width, size.height) / 100;
+    Offset o(double x, double y) => Offset(x * k, y * k);
+    Paint stroke(double w) => Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * k
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Barbell: bar, then outer and inner plates.
+    canvas.drawLine(o(20, 20), o(80, 20), stroke(3.6));
+    canvas.drawLine(o(19, 11), o(19, 29), stroke(5));
+    canvas.drawLine(o(81, 11), o(81, 29), stroke(5));
+    canvas.drawLine(o(26, 14), o(26, 26), stroke(4.4));
+    canvas.drawLine(o(74, 14), o(74, 26), stroke(4.4));
+
+    // Arms from the shoulders up to the bar, then head and torso.
+    canvas.drawLine(o(50, 42), o(35.6, 21.5), stroke(5));
+    canvas.drawLine(o(50, 42), o(64.4, 21.5), stroke(5));
+    canvas.drawCircle(o(50, 30), 6 * k, Paint()..color = Colors.white);
+    canvas.drawLine(o(50, 43), o(50, 58), stroke(9));
+
+    // Three bars that grow left to right.
+    void bar(double cx, double top, int alpha) {
+      final r = RRect.fromRectAndRadius(
+        Rect.fromLTRB((cx - 5.5) * k, top * k, (cx + 5.5) * k, 86 * k),
+        Radius.circular(3 * k),
+      );
+      canvas.drawRRect(r, Paint()..color = Colors.white.withAlpha(alpha));
+    }
+
+    bar(32, 74, 150);
+    bar(50, 67, 205);
+    bar(68, 58, 255);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LogoMarkPainter old) => false;
 }
 
 // ---------------------------------------------------------------------------

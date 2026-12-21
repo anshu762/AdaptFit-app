@@ -309,10 +309,14 @@ class ScheduleStep extends StatelessWidget {
 }
 
 class AbilityStep extends StatelessWidget {
-  const AbilityStep({super.key, required this.draft, required this.onChanged, this.showExclusions = true});
+  const AbilityStep({super.key, required this.draft, required this.onChanged, this.showExclusions = true, this.simple = false});
   final ProfileDraft draft;
   final VoidCallback onChanged;
   final bool showExclusions;
+
+  /// First-run mode: only ask how the athlete moves. Ranges, pain areas and exclusions use safe
+  /// defaults and can be refined later in Profile.
+  final bool simple;
 
   @override
   Widget build(BuildContext context) {
@@ -331,6 +335,7 @@ class AbilityStep extends StatelessWidget {
               onChanged();
             },
           ),
+        if (!simple) ...[
         const SizedBox(height: 14),
         const Text('Functional range', style: AppText.h3),
         const SizedBox(height: 4),
@@ -390,6 +395,7 @@ class AbilityStep extends StatelessWidget {
               const Icon(Icons.chevron_right_rounded),
             ]),
           ),
+        ],
         ],
       ]);
     });

@@ -318,6 +318,8 @@ class RingProgress extends StatelessWidget {
     this.caption,
     this.size = 120,
     this.color,
+    this.labelColor,
+    this.captionColor,
   });
 
   final double value; // 0..1
@@ -325,6 +327,10 @@ class RingProgress extends StatelessWidget {
   final String? caption;
   final double size;
   final Color? color;
+
+  /// Override when the ring sits on a coloured card instead of the normal page background.
+  final Color? labelColor;
+  final Color? captionColor;
 
   @override
   Widget build(BuildContext context) {
@@ -344,9 +350,9 @@ class RingProgress extends StatelessWidget {
               painter: _RingPainter(t, color ?? scheme.success, scheme.hairline, size * 0.11),
               child: Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(label, style: AppText.h1.copyWith(fontSize: size * 0.22)),
+                  Text(label, style: AppText.h1.copyWith(fontSize: size * 0.22, color: labelColor)),
                   if (caption != null)
-                    Text(caption!, style: AppText.small.copyWith(color: scheme.muted, fontSize: size * 0.1)),
+                    Text(caption!, style: AppText.small.copyWith(color: captionColor ?? scheme.muted, fontSize: size * 0.1)),
                 ]),
               ),
             ),

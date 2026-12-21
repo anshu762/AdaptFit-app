@@ -9,7 +9,8 @@ import '../../state/data_controller.dart';
 import '../../widgets/common.dart';
 import 'profile_steps.dart';
 
-/// First-run wizard: sport, goal, experience, schedule, abilities, equipment. Then builds the first plan.
+/// First-run wizard, kept to the essentials: goal, how you move, and your week. Sport, experience,
+/// equipment, pain areas and exclusions start with safe defaults and live in Profile > Edit.
 class OnboardingFlow extends StatefulWidget {
   const OnboardingFlow({super.key});
 
@@ -25,12 +26,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   bool _draftReady = false;
 
   static const _titles = [
-    ('Pick your sport', 'We tune your plan to the demands of your sport.'),
     ('What is your goal?', 'Choose the one that matters most right now.'),
-    ('Your training experience', 'This sets how much and how hard we start.'),
-    ('Your schedule', 'Be realistic. Consistency beats intensity.'),
-    ('Your abilities', 'This is how we keep every exercise right for you.'),
-    ('Your equipment', 'We only choose exercises you can actually do.'),
+    ('How do you move?', 'This keeps every exercise right for you. You can fine-tune the rest later in Profile.'),
+    ('Your week', 'Be realistic. Consistency beats intensity.'),
   ];
 
   @override
@@ -42,6 +40,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       if (!mounted) return;
       final fresh = ProfileDraft.from(null, data.options);
       _draft.limitations = fresh.limitations;
+      // Safe starting defaults, editable any time in Profile.
+      _draft.sport ??= 'general_fitness';
+      _draft.experience ??= 'beginner';
       setState(() => _draftReady = true);
     });
   }
@@ -49,12 +50,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   bool get _canContinue {
     switch (_step) {
       case 0:
-        return _draft.sport != null;
-      case 1:
         return _draft.goal != null;
-      case 2:
-        return _draft.experience != null;
-      case 4:
+      case 1:
         return _draft.abilityValid;
       default:
         return true;
@@ -91,17 +88,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     void changed() => setState(() {});
     switch (_step) {
       case 0:
-        return SportStep(draft: _draft, onChanged: changed);
-      case 1:
         return GoalStep(draft: _draft, onChanged: changed);
-      case 2:
-        return ExperienceStep(draft: _draft, onChanged: changed);
-      case 3:
-        return ScheduleStep(draft: _draft, onChanged: changed);
-      case 4:
-        return AbilityStep(draft: _draft, onChanged: changed);
+      case 1:
+        return AbilityStep(draft: _draft, onChanged: changed, simple: true);
       default:
-        return EquipmentStep(draft: _draft, onChanged: changed);
+        return ScheduleStep(draft: _draft, onChanged: changed);
     }
   }
 

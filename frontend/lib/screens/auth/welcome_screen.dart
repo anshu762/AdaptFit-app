@@ -54,7 +54,7 @@ class WelcomeScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 28),
-                    const Reveal(index: 3, child: _Feature(Icons.tune_rounded, 'Plans that respect your ability profile, pain areas and equipment')),
+                    const Reveal(index: 3, child: _Feature(Icons.tune_rounded, 'AI Generated Plans that respect your ability profile, pain areas and equipment')),
                     const Reveal(index: 4, child: _Feature(Icons.auto_graph_rounded, 'Next week adapts to how you actually trained')),
                     const Reveal(index: 5, child: _Feature(Icons.shield_moon_rounded, 'Your health data stays private. Export or delete any time')),
                     const SizedBox(height: 32),

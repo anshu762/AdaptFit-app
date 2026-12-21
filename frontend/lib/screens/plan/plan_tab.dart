@@ -133,6 +133,8 @@ class _PlanTabState extends State<PlanTab> {
             caption: 'sessions',
             size: 108,
             color: AppColors.flame,
+            labelColor: Colors.white,
+            captionColor: const Color(0xCCFFFFFF),
           ),
           const SizedBox(width: 18),
           Expanded(

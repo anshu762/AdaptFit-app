@@ -9,7 +9,8 @@ import '../../state/auth_controller.dart';
 import '../../widgets/common.dart';
 import 'login_screen.dart';
 
-/// Step 1: safety disclaimer and consents. Step 2: account details.
+/// One short screen: role, email, password and a single consent tick.
+/// The full safety and privacy text is one tap away, never in the way.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -21,16 +22,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  int _step = 0;
   String _role = 'athlete';
-  bool _disclaimer = false;
-  bool _clearance = false;
-  bool _dataConsent = false;
+  bool _agreed = false;
   bool _busy = false;
   String? _error;
 
   bool get _isAthlete => _role == 'athlete';
-  bool get _consentsOk => _disclaimer && (!_isAthlete || (_clearance && _dataConsent));
 
   @override
   void dispose() {
@@ -40,7 +37,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
+    if (!_agreed || !_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -57,242 +54,184 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  void _back() {
-    if (_step == 1) {
-      setState(() => _step = 0);
-    } else {
-      Navigator.of(context).pop();
-    }
+  void _showDetails() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => _DetailsSheet(isAthlete: _isAthlete),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final pad = pagePadding(context) + 4;
-    return PopScope(
-      canPop: _step == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', onPressed: _back),
-          title: _StepDots(step: _step),
-          centerTitle: true,
-        ),
-        body: SafeArea(
-          child: MaxWidth(
-            width: 520,
-            child: AnimatedSwitcher(
-              duration: motion(context, 300),
-              transitionBuilder: (child, anim) => FadeTransition(
-                opacity: anim,
-                child: SlideTransition(
-                  position: Tween<Offset>(begin: const Offset(0.06, 0), end: Offset.zero).animate(anim),
-                  child: child,
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', onPressed: () => Navigator.of(context).pop()),
+      ),
+      body: SafeArea(
+        child: MaxWidth(
+          width: 520,
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(pad, 4, pad, 32),
+            children: [
+              const Reveal(child: Text('Create your account', style: AppText.h1)),
+              const SizedBox(height: 4),
+              Reveal(
+                index: 1,
+                child: Text(
+                  _isAthlete ? 'Takes under a minute. Then we tailor training to you.' : 'You can invite athletes once you are in.',
+                  style: AppText.body.copyWith(color: scheme.muted),
                 ),
               ),
-              child: _step == 0 ? _consentStep(pad) : _accountStep(pad),
-            ),
+              const SizedBox(height: 18),
+              Reveal(
+                index: 2,
+                child: SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'athlete', label: Text('Athlete'), icon: Icon(Icons.directions_run_rounded)),
+                    ButtonSegment(value: 'coach', label: Text('Coach'), icon: Icon(Icons.sports_rounded)),
+                  ],
+                  selected: {_role},
+                  onSelectionChanged: (s) => setState(() => _role = s.first),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Form(
+                key: _form,
+                child: AutofillGroup(
+                  child: Column(children: [
+                    Reveal(
+                      index: 3,
+                      child: AppTextField(
+                        controller: _email,
+                        label: 'Email',
+                        icon: Icons.mail_outline_rounded,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.email],
+                        validator: (v) {
+                          final t = (v ?? '').trim();
+                          return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t) ? null : 'Enter a valid email address';
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Reveal(
+                      index: 4,
+                      child: AppTextField(
+                        controller: _password,
+                        label: 'Password',
+                        icon: Icons.lock_outline_rounded,
+                        obscure: true,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.newPassword],
+                        onSubmitted: (_) => _submit(),
+                        validator: (v) {
+                          final t = v ?? '';
+                          if (t.length < 8) return 'Use at least 8 characters';
+                          if (!RegExp(r'[A-Za-z]').hasMatch(t) || !RegExp(r'\d').hasMatch(t)) return 'Include a letter and a number';
+                          return null;
+                        },
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Reveal(
+                index: 5,
+                child: _ConsentTile(
+                  value: _agreed,
+                  label: _isAthlete ? Legal.athleteConsentLabel : Legal.coachConsentLabel,
+                  onChanged: (v) => setState(() => _agreed = v),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _showDetails,
+                  icon: const Icon(Icons.info_outline_rounded, size: 18),
+                  label: const Text('Read the safety notice and privacy details'),
+                ),
+              ),
+              AnimatedSize(
+                duration: motion(context, 220),
+                child: _error == null
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(padding: const EdgeInsets.only(top: 6, bottom: 8), child: AuthErrorBanner(_error!)),
+              ),
+              const SizedBox(height: 8),
+              PrimaryButton(label: 'Create account', loading: _busy, onPressed: _agreed ? _submit : null),
+              if (!_agreed)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('Tick the box above to continue.', textAlign: TextAlign.center, style: AppText.small.copyWith(color: scheme.muted)),
+                ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.of(context).pushReplacement(fadeRoute(const LoginScreen())),
+                child: const Text('I already have an account'),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
-
-  Widget _consentStep(double pad) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListView(
-      key: const ValueKey('consent'),
-      padding: EdgeInsets.fromLTRB(pad, 4, pad, 32),
-      children: [
-        const Reveal(child: Text(Legal.disclaimerTitle, style: AppText.h1)),
-        const SizedBox(height: 14),
-        Reveal(
-          index: 1,
-          child: SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'athlete', label: Text('I am an athlete'), icon: Icon(Icons.directions_run_rounded)),
-              ButtonSegment(value: 'coach', label: Text('I am a coach'), icon: Icon(Icons.sports_rounded)),
-            ],
-            selected: {_role},
-            onSelectionChanged: (s) => setState(() => _role = s.first),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Reveal(
-          index: 2,
-          child: AppCard(
-            color: scheme.warning.withAlpha(24),
-            borderColor: scheme.warning.withAlpha(110),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Icon(Icons.health_and_safety_rounded, color: scheme.warning),
-                const SizedBox(width: 10),
-                const Expanded(child: Text('Safety first', style: AppText.h3)),
-              ]),
-              const SizedBox(height: 8),
-              Text(_isAthlete ? Legal.disclaimerBody : Legal.coachDisclaimer, style: AppText.body),
-              if (_isAthlete) ...[
-                const SizedBox(height: 8),
-                for (final p in Legal.disclaimerPoints)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Padding(padding: EdgeInsets.only(top: 6, right: 8), child: Icon(Icons.circle, size: 6)),
-                      Expanded(child: Text(p, style: AppText.small)),
-                    ]),
-                  ),
-              ],
-            ]),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Reveal(
-          index: 3,
-          child: AppCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Icon(Icons.lock_rounded, color: scheme.primary),
-                const SizedBox(width: 10),
-                const Expanded(child: Text('Your privacy', style: AppText.h3)),
-              ]),
-              const SizedBox(height: 8),
-              for (final p in Legal.privacyPoints)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Padding(padding: const EdgeInsets.only(top: 3, right: 8), child: Icon(Icons.check_rounded, size: 16, color: scheme.success)),
-                    Expanded(child: Text(p, style: AppText.small)),
-                  ]),
-                ),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Reveal(
-          index: 4,
-          child: Column(children: [
-            _ConsentTile(value: _disclaimer, label: Legal.disclaimerLabel, onChanged: (v) => setState(() => _disclaimer = v)),
-            if (_isAthlete) ...[
-              _ConsentTile(value: _clearance, label: Legal.clearanceLabel, onChanged: (v) => setState(() => _clearance = v)),
-              _ConsentTile(value: _dataConsent, label: Legal.dataLabel, onChanged: (v) => setState(() => _dataConsent = v)),
-            ],
-          ]),
-        ),
-        const SizedBox(height: 18),
-        PrimaryButton(
-          label: 'Continue',
-          icon: Icons.arrow_forward_rounded,
-          onPressed: _consentsOk ? () => setState(() => _step = 1) : null,
-        ),
-        if (!_consentsOk)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text('Please tick each box to continue.', textAlign: TextAlign.center, style: AppText.small.copyWith(color: scheme.muted)),
-          ),
-      ],
-    );
-  }
-
-  Widget _accountStep(double pad) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListView(
-      key: const ValueKey('account'),
-      padding: EdgeInsets.fromLTRB(pad, 4, pad, 32),
-      children: [
-        const Reveal(child: Text('Create your account', style: AppText.h1)),
-        const SizedBox(height: 4),
-        Reveal(
-          index: 1,
-          child: Text(
-            _isAthlete ? 'Next, we will learn about your sport and abilities.' : 'You can invite athletes once you are in.',
-            style: AppText.body.copyWith(color: scheme.muted),
-          ),
-        ),
-        const SizedBox(height: 22),
-        Form(
-          key: _form,
-          child: AutofillGroup(
-            child: Column(children: [
-              Reveal(
-                index: 2,
-                child: AppTextField(
-                  controller: _email,
-                  label: 'Email',
-                  icon: Icons.mail_outline_rounded,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.email],
-                  validator: (v) {
-                    final t = (v ?? '').trim();
-                    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t) ? null : 'Enter a valid email address';
-                  },
-                ),
-              ),
-              const SizedBox(height: 14),
-              Reveal(
-                index: 3,
-                child: AppTextField(
-                  controller: _password,
-                  label: 'Password',
-                  icon: Icons.lock_outline_rounded,
-                  obscure: true,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.newPassword],
-                  onSubmitted: (_) => _submit(),
-                  validator: (v) {
-                    final t = v ?? '';
-                    if (t.length < 8) return 'Use at least 8 characters';
-                    if (!RegExp(r'[A-Za-z]').hasMatch(t) || !RegExp(r'\d').hasMatch(t)) return 'Include a letter and a number';
-                    return null;
-                  },
-                ),
-              ),
-            ]),
-          ),
-        ),
-        AnimatedSize(
-          duration: motion(context, 220),
-          child: _error == null
-              ? const SizedBox(width: double.infinity)
-              : Padding(padding: const EdgeInsets.only(top: 14), child: AuthErrorBanner(_error!)),
-        ),
-        const SizedBox(height: 22),
-        PrimaryButton(label: 'Create account', loading: _busy, onPressed: _submit),
-        const SizedBox(height: 8),
-        TextButton(
-          onPressed: () => Navigator.of(context).pushReplacement(fadeRoute(const LoginScreen())),
-          child: const Text('I already have an account'),
-        ),
-      ],
-    );
-  }
 }
 
-class _StepDots extends StatelessWidget {
-  const _StepDots({required this.step});
-  final int step;
+class _DetailsSheet extends StatelessWidget {
+  const _DetailsSheet({required this.isAthlete});
+  final bool isAthlete;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      label: 'Step ${step + 1} of 2',
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        for (int i = 0; i < 2; i++)
-          AnimatedContainer(
-            duration: motion(context, 250),
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            height: 8,
-            width: i == step ? 26 : 8,
-            decoration: BoxDecoration(
-              color: i <= step ? scheme.primary : scheme.hairline,
-              borderRadius: BorderRadius.circular(99),
-            ),
-          ),
-      ]),
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: MaxWidth(
+          width: 560,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Icon(Icons.health_and_safety_rounded, color: scheme.warning),
+              const SizedBox(width: 10),
+              const Expanded(child: Text('Safety first', style: AppText.h2)),
+            ]),
+            const SizedBox(height: 8),
+            Text(isAthlete ? Legal.disclaimerBody : Legal.coachDisclaimer, style: AppText.body),
+            if (isAthlete)
+              for (final p in Legal.disclaimerPoints)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Padding(padding: EdgeInsets.only(top: 6, right: 8), child: Icon(Icons.circle, size: 6)),
+                    Expanded(child: Text(p, style: AppText.small)),
+                  ]),
+                ),
+            const SizedBox(height: 18),
+            Row(children: [
+              Icon(Icons.lock_rounded, color: scheme.primary),
+              const SizedBox(width: 10),
+              const Expanded(child: Text('Your privacy', style: AppText.h2)),
+            ]),
+            const SizedBox(height: 8),
+            for (final p in Legal.privacyPoints)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(padding: const EdgeInsets.only(top: 2, right: 8), child: Icon(Icons.check_rounded, size: 16, color: scheme.success)),
+                  Expanded(child: Text(p, style: AppText.small)),
+                ]),
+              ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -307,26 +246,23 @@ class _ConsentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: value ? scheme.softFill : scheme.cardColor,
+    return Material(
+      color: value ? scheme.softFill : scheme.cardColor,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => onChanged(!value),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: value ? scheme.primary : scheme.hairline, width: value ? 1.6 : 1),
-            ),
-            child: Row(children: [
-              Checkbox(value: value, onChanged: (v) => onChanged(v ?? false)),
-              const SizedBox(width: 4),
-              Expanded(child: Text(label, style: AppText.body)),
-            ]),
+        onTap: () => onChanged(!value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: value ? scheme.primary : scheme.hairline, width: value ? 1.6 : 1),
           ),
+          child: Row(children: [
+            Checkbox(value: value, onChanged: (v) => onChanged(v ?? false)),
+            const SizedBox(width: 4),
+            Expanded(child: Text(label, style: AppText.small)),
+          ]),
         ),
       ),
     );

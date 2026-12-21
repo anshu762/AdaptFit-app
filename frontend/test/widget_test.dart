@@ -34,7 +34,7 @@ void main() {
     expect(find.text('I already have an account'), findsOneWidget);
   });
 
-  testWidgets('registration is blocked until every consent is ticked', (tester) async {
+  testWidgets('registration needs one consent tick before Create account works', (tester) async {
     _bigScreen(tester);
     await tester.pumpWidget(AdaptFitApp(api: _offlineApi()));
     await tester.pump(const Duration(seconds: 2));
@@ -43,17 +43,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
 
-    FilledButton continueButton() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'));
-    expect(continueButton().onPressed, isNull);
+    FilledButton createButton() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Create account'));
+    expect(find.byType(Checkbox), findsOneWidget);
+    expect(createButton().onPressed, isNull);
 
-    final boxes = find.byType(Checkbox);
-    expect(boxes, findsNWidgets(3));
-    for (int i = 0; i < 3; i++) {
-      await tester.tap(boxes.at(i));
-      await tester.pump(const Duration(milliseconds: 100));
-      if (i < 2) expect(continueButton().onPressed, isNull);
-    }
-    expect(continueButton().onPressed, isNotNull);
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(createButton().onPressed, isNotNull);
   });
 
   testWidgets('charts render without errors', (tester) async {
@@ -103,5 +99,15 @@ void main() {
     await tester.pump();
     expect(find.text('body content'), findsOneWidget);
     expect(tester.getSize(find.byType(MaxWidth)).height, 60);
+  });
+
+  testWidgets('AppLogo keeps its size inside a list that forces full width', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ListView(children: const [AppLogo(size: 64)])),
+    ));
+    await tester.pump();
+    final box = tester.getSize(find.descendant(of: find.byType(AppLogo), matching: find.byType(CustomPaint)).first);
+    expect(box.width, 64);
+    expect(box.height, 64);
   });
 }
